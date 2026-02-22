@@ -1,43 +1,66 @@
 import React, { createContext, useContext, useState } from 'react';
 
-// ⚠️ SECURITY ISSUE: This context is shared globally with no user authentication
-// All users see the same saved articles!
 const ArticlesContext = createContext();
 
 export function ArticlesProvider({ children }) {
-  const [savedArticles, setSavedArticles] = useState([]);
+  // user-scoped articles: { username1: [...], username2: [...] }
+  const [savedArticlesByUser, setSavedArticlesByUser] = useState({});
 
-  const saveArticle = (article) => {
-    setSavedArticles(prev => {
-      // Check if article is already saved
-      if (prev.find(a => a.url === article.url)) {
-        return prev;
-      }
-      return [...prev, article];
+  // Save an article for the current user
+  const saveArticle = (username, article) => {
+    setSavedArticlesByUser(prev => {
+      const userArticles = prev[username] || [];
+      // avoid duplicates
+      if (userArticles.find(a => a.url === article.url)) return prev;
+      return {
+        ...prev,
+        [username]: [...userArticles, article],
+      };
     });
   };
 
-  const removeArticle = (url) => {
-    setSavedArticles(prev => prev.filter(a => a.url !== url));
+  // Remove an article for a user
+  const removeArticle = (username, url) => {
+    setSavedArticlesByUser(prev => {
+      const userArticles = prev[username] || [];
+      return {
+        ...prev,
+        [username]: userArticles.filter(a => a.url !== url),
+      };
+    });
   };
 
-  const isArticleSaved = (url) => {
-    return savedArticles.some(a => a.url === url);
+  // Check if article is saved
+  const isArticleSaved = (username, url) => {
+    const userArticles = savedArticlesByUser[username] || [];
+    return userArticles.some(a => a.url === url);
+  };
+
+  // Return current user's saved articles
+  const getUserSavedArticles = (username) => {
+    return savedArticlesByUser[username] || [];
+  };
+
+  // Return all users' saved articles for admin
+  const getAllUserArticles = () => {
+    return savedArticlesByUser;
   };
 
   return (
-    <ArticlesContext.Provider 
-      value={{ 
-        savedArticles, 
-        saveArticle, 
-        removeArticle, 
-        isArticleSaved 
+    <ArticlesContext.Provider
+      value={{
+        savedArticlesByUser,
+        saveArticle,
+        removeArticle,
+        isArticleSaved,
+        getUserSavedArticles,
+        getAllUserArticles, // ✅ expose it for AdminPage
       }}
     >
       {children}
     </ArticlesContext.Provider>
   );
-};
+}
 
 export const useArticles = () => {
   const context = useContext(ArticlesContext);
